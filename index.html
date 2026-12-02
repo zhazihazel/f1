@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APEX GP 2026 — 3D Формула-1 Мировой Тур</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #07090e;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #f8fafc;
+            user-select: none;
+        }
+
+        /* ОБЩИЕ ЭКРАНЫ (ГЛАВНАЯ / ВХОД / ФИНИШ) */
+        .screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+            z-index: 20;
+            background: radial-gradient(circle at 50% 20%, #1e1b4b 0%, #07090e 75%);
+        }
+        .hidden { display: none !important; }
+
+        .card {
+            max-width: 760px;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(239, 68, 68, 0.55);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(10px);
+        }
+        .badge {
+            display: inline-block;
+            background: #ef4444;
+            color: #fff;
+            font-weight: 800;
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 4px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 36px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        h1 span { color: #ef4444; }
+        p.lead {
+            color: #cbd5e1;
+            font-size: 16px;
+            line-height: 1.55;
+            margin-bottom: 24px;
+        }
+
+        .gp-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 26px;
+        }
+        .gp-mini {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px;
+        }
+        .gp-mini b { display: block; color: #38bdf8; font-size: 14px; margin-bottom: 4px; }
+        .gp-mini span { font-size: 12px; color: #94a3b8; }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #dc2626, #ef4444);
+            color: #fff;
+            border: none;
+            padding: 15px 32px;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            border-radius: 10px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(239, 68, 68, 0.45);
+        }
+        .btn-secondary {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            padding: 12px 22px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .btn-secondary:hover { border-color: #38bdf8; }
+
+        /* ЭКРАН ВХОДА / ПАДДОК */
+        .form-row {
+            margin-bottom: 18px;
+        }
+        .form-row label {
+            display: block;
+            font-size: 13px;
+            color: #94a3b8;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #fff;
+            font-size: 16px;
+        }
+        .color-picker {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .color-btn {
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 2px solid #334155;
+            background: #0f172a;
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .color-btn.active { border-color: #38bdf8; background: #1e293b; }
+
+        .stage-select {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .stage-btn {
+            padding: 12px;
+            border-radius: 10px;
+            border: 2px solid #334155;
+            background: #0f172a;
+            color: #f8fafc;
+            text-align: left;
+            cursor: pointer;
+        }
+        .stage-btn.active { border-color: #ef4444; background: rgba(239, 68, 68, 0.14); }
+        .stage-btn.locked { opacity: 0.45; cursor: not-allowed; }
+
+        /* ИГРОВОЙ HUD */
+        #hud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .hud-top-left {
+            position: fixed;
+            top: 18px;
+            left: 18px;
+            background: rgba(10, 15, 28, 0.85);
+            border-left: 4px solid #ef4444;
+            padding: 12px 18px;
+            border-radius: 8px;
+        }
+        .hud-top-left .gp-name { font-size: 15px; font-weight: 800; color: #f8fafc; text-transform: uppercase; }
+        .hud-top-left .gp-sub { font-size: 13px; color: #94a3b8; margin-top: 3px; }
+
+        .hud-top-right {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            display: flex;
+            gap: 12px;
+        }
+        .stat-pill {
+            background: rgba(10, 15, 28, 0.85);
+            border: 1px solid #334155;
+            padding: 10px 16px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-pill .lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+        .stat-pill .val { font-size: 20px; font-weight: 800; color: #38bdf8; }
+
+        .hud-bottom-right {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            background: rgba(10, 15, 28, 0.88);
+            border: 1px solid #ef4444;
+            padding: 14px 20px;
+            border-radius: 12px;
+            text-align: right;
+            min-width: 190px;
+        }
+        #speed-val {
+            font-size: 42px;
+            font-weight: 900;
+            font-style: italic;
+            color: #ffffff;
+            line-height: 1;
+        }
+        .speed-unit { font-size: 13px; color: #ef4444; font-weight: 700; }
+        .drs-bar {
+            width: 100%;
+            height: 8px;
+            background: #1e293b;
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        #drs-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #22d3ee, #4ade80);
+        }
+
+        .hud-bottom-left {
+            position: fixed;
+            bottom: 22px;
+            left: 22px;
+            background: rgba(10, 15, 28, 0.78);
+            border: 1px solid #334155;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #cbd5e1;
+        }
+        #banner-msg {
+            position: fixed;
+            top: 22%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 32px;
+            font-weight: 900;
+            color: #facc15;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.9);
+            letter-spacing: 2px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<!-- 1. ГЛАВНАЯ СТРАНИЦА -->
+<div id="home-screen" class="screen">
+    <div class="card">
+        <div class="badge">ЧЕМПИОНАТ МИРА 2026 // 3D RACING</div>
+        <h1>APEX <span>GP</span> FORMULA-1</h1>
+        <p class="lead">
+            Сверхскоростной 3D-симулятор мирового турне Формулы-1. Пройдите 4 легендарных Гран-при в разных странах, обгоняйте соперников на скоростях свыше 360 км/ч, используйте систему DRS и завоюйте Кубок Чемпиона!
+        </p>
+
+        <div class="gp-preview-grid">
+            <div class="gp-mini">
+                <b>1. БАХРЕЙН</b>
+                <span>Ночной Сахир • Скорость 340 км/ч</span>
+            </div>
+            <div class="gp-mini">
+                <b>2. МОНАКО</b>
+                <span>Лазурный берег • Плотное движение</span>
+            </div>
+            <div class="gp-mini">
+                <b>3. ЯПОНИЯ</b>
+                <span>Судзука на закате • Высокий темп</span>
+            </div>
+            <div class="gp-mini">
+                <b>4. ИТАЛИЯ</b>
+                <span>Монца • Финал Кубка (380 км/ч)</span>
+            </div>
+        </div>
+
+        <button id="go-login-btn" class="btn-primary">ВОЙТИ В ПАДДОК</button>
+    </div>
+</div>
+
+<!-- 2. ЭКРАН ВХОДА И ВЫБОРА ЭТАПА -->
+<div id="login-screen" class="screen hidden">
+    <div class="card">
+        <div class="badge">РЕГИСТРАЦИЯ ПИЛОТА</div>
+        <h1>ВХОД В <span>КОМАНДУ</span></h1>
+
+        <div class="form-row">
+            <label>Имя пилота</label>
+            <input type="text" id="pilot-name" value="Пилот №1" maxlength="18">
+        </div>
+
+        <div class="form-row">
+            <label>Цвет болида</label>
+            <div class="color-picker" id="color-picker">
+                <button class="color-btn active" data-color="0xef4444">Красный (Scuderia)</button>
+                <button class="color-btn" data-color="0x06b6d4">Бирюзовый (Apex)</button>
+                <button class="color-btn" data-color="0xfacc15">Золотой (Volt)</button>
+                <button class="color-btn" data-color="0xa855f7">Неон (Hyper)</button>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <label>Выберите этап Гран-при (побеждайте, чтобы открыть следующую страну)</label>
+            <div class="stage-select" id="stage-select"></div>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:20px;">
+            <button id="back-home-btn" class="btn-secondary">Назад</button>
+            <button id="start-race-btn" class="btn-primary">СТАРТ ГРАН-ПРИ</button>
+        </div>
+    </div>
+</div>
+
+<!-- 3. ЭКРАН ФИНИША И ПОБЕДЫ ГРАН-ПРИ -->
+<div id="finish-screen" class="screen hidden">
+    <div class="card" style="text-align:center;">
+        <div class="badge" id="finish-badge">ФИНИШ ГРАН-ПРИ</div>
+        <h1 id="finish-title">ПОБЕДА НА ЭТАПЕ!</h1>
+        <p class="lead" id="finish-desc"></p>
+        <div id="finish-stats" style="margin-bottom:24px; font-size:16px; color:#38bdf8; font-weight:700;"></div>
+        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+            <button id="next-gp-btn" class="btn-primary">СЛЕДУЮЩАЯ СТРАНА</button>
+            <button id="to-paddock-btn" class="btn-secondary">В паддок</button>
+        </div>
+    </div>
+</div>
+
+<!-- 4. ИГРОВОЙ HUD -->
+<div id="hud" class="hidden">
+    <div class="hud-top-left">
+        <div class="gp-name" id="hud-gp">ГРАН-ПРИ БАХРЕЙНА</div>
+        <div class="gp-sub" id="hud-pilot">Пилот: Пилот №1</div>
+    </div>
+
+    <div class="hud-top-right">
+        <div class="stat-pill">
+            <div class="lbl">Позиция</div>
+            <div class="val" id="hud-pos">1 / 6</div>
+        </div>
+        <div class="stat-pill">
+            <div class="lbl">Круг</div>
+            <div class="val" id="hud-lap">1 / 3</div>
+        </div>
+        <div class="stat-pill">
+            <div class="lbl">Время</div>
+            <div class="val" id="hud-time">00.0</div>
+        </div>
+    </div>
+
+    <div id="banner-msg">КРУГ 2!</div>
+
+    <div class="hud-bottom-left">
+        <b>W / ↑</b> — Газ &nbsp;|&nbsp; <b>S / ↓</b> — Тормоз &nbsp;|&nbsp; <b>A / D</b> — Руль &nbsp;|&nbsp; <b>Space / Shift</b> — DRS Турбо
+    </div>
+
+    <div class="hud-bottom-right">
+        <div id="speed-val">0</div>
+        <div class="speed-unit">КМ/Ч • DRS УСКОРЕНИЕ</div>
+        <div class="drs-bar"><div id="drs-fill"></div></div>
+    </div>
+</div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+}
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    // ДАННЫЕ 4 СТРАН / ЭТАПОВ ГРАН-ПРИ
+    const GRAND_PRIX = [
+        {
+            id: 0,
+            country: "Бахрейн",
+            title: "ГРАН-ПРИ БАХРЕЙНА (САХИР)",
+            desc: "Ночная гонка в пустыне с яркими прожекторами и широкими скоростными секторами.",
+            skyColor: 0x0b0f1d,
+            fogColor: 0x0b0f1d,
+            groundColor: 0x3b2f24,
+            curbColor1: 0xef4444,
+            curbColor2: 0xffffff,
+            maxSpeed: 345,
+            rivalBaseSpeed: 235,
+            lapLength: 950,
+            laps: 3,
+            rivalsCount: 5
+        },
+        {
+            id: 1,
+            country: "Монако",
+            title: "ГРАН-ПРИ МОНАКО (МОНТЕ-КАРЛО)",
+            desc: "Городская трасса вдоль лазурной бухты. Высокая плотность соперников и резкие перестроения.",
+            skyColor: 0x0c4a6e,
+            fogColor: 0x0e7490,
+            groundColor: 0x1e293b,
+            curbColor1: 0xef4444,
+            curbColor2: 0xf8fafc,
+            maxSpeed: 355,
+            rivalBaseSpeed: 255,
+            lapLength: 1050,
+            laps: 3,
+            rivalsCount: 6
+        },
+        {
+            id: 2,
+            country: "Япония",
+            title: "ГРАН-ПРИ ЯПОНИИ (СУДЗУКА)",
+            desc: "Скоростной заезд на багровом закате с агрессивными соперниками и длинными дугами.",
+            skyColor: 0x31102f,
+            fogColor: 0x4c1d95,
+            groundColor: 0x14532d,
+            curbColor1: 0xfacc15,
+            curbColor2: 0xef4444,
+            maxSpeed: 368,
+            rivalBaseSpeed: 272,
+            lapLength: 1150,
+            laps: 3,
+            rivalsCount: 7
+        },
+        {
+            id: 3,
+            country: "Италия",
+            title: "ГРАН-ПРИ ИТАЛИИ (МОНЦА)",
+            desc: "Финал Чемпионата Мира! Максимальная скорость до 385 км/ч и борьба за Кубок сезона.",
+            skyColor: 0x090d16,
+            fogColor: 0x1e1b4b,
+            groundColor: 0x064e3b,
+            curbColor1: 0x22c55e,
+            curbColor2: 0xef4444,
+            maxSpeed: 385,
+            rivalBaseSpeed: 290,
+            lapLength: 1300,
+            laps: 3,
+            rivalsCount: 8
+        }
+    ];
+
+    const appState = {
+        pilotName: "Пилот №1",
+        carColor: 0xef4444,
+        selectedStage: 0,
+        unlockedStage: 0,
+        wins: [false, false, false, false],
+        racing: false
+    };
+
+    // НАВИГАЦИЯ ПО ЭКРАНАМ
+    const homeScreen = document.getElementById("home-screen");
+    const loginScreen = document.getElementById("login-screen");
+    const finishScreen = document.getElementById("finish-screen");
+    const hud = document.getElementById("hud");
+
+    document.getElementById("go-login-btn").onclick = () => {
+        homeScreen.classList.add("hidden");
+        renderStageButtons();
+        loginScreen.classList.remove("hidden");
+    };
+
+    document.getElementById("back-home-btn").onclick = () => {
+        loginScreen.classList.add("hidden");
+        homeScreen.classList.remove("hidden");
+    };
+
+    document.getElementById("to-paddock-btn").onclick = () => {
+        finishScreen.classList.add("hidden");
+        hud.classList.add("hidden");
+        renderStageButtons();
+        loginScreen.classList.remove("hidden");
+    };
+
+    // Выбор цвета болида
+    document.querySelectorAll(".color-btn").forEach(btn => {
+        btn.onclick = () => {
+            document.querySelectorAll(".color-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            appState.carColor = Number(btn.dataset.color);
+        };
+    });
+
+    function renderStageButtons() {
+        const wrap = document.getElementById("stage-select");
+        wrap.innerHTML = "";
+        GRAND_PRIX.forEach((gp, idx) => {
+            const unlocked = idx <= appState.unlockedStage;
+            const won = appState.wins[idx];
+            const btn = document.createElement("button");
+            btn.className = "stage-btn" + (appState.selectedStage === idx ? " active" : "") + (!unlocked ? " locked" : "");
+            btn.innerHTML = `
+                <b>Этап ${idx + 1}: ${gp.country} ${won ? "🏆" : ""}</b><br>
+                <span style="font-size:12px; color:#94a3b8;">${unlocked ? `Макс. скорость: ${gp.maxSpeed} км/ч` : "Закрыто — победите в предыдущем Гран-при"}</span>
+            `;
+            if (unlocked) {
+                btn.onclick = () => {
+                    appState.selectedStage = idx;
+                    renderStageButtons();
+                };
+            }
+            wrap.appendChild(btn);
+        });
+    }
+
+    // THREE.JS 3D СЦЕНА
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 320);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    sunLight.position.set(25, 45, 20);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // СОЗДАНИЕ 3D-БОЛИДА ФОРМУЛЫ-1
+    function createF1Car(mainColor) {
+        const car = new THREE.Group();
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.25, metalness: 0.6 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+
+        // Монокок и носовой обтекатель
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 3.6), bodyMat);
+        chassis.position.set(0, 0.48, 0);
+        chassis.castShadow = true;
+
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 1.4), bodyMat);
+        nose.position.set(0, 0.38, -2.2);
+        nose.castShadow = true;
+
+        // Переднее антикрыло
+        const frontWing = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.55), darkMat);
+        frontWing.position.set(0, 0.22, -2.75);
+
+        // Заднее антикрыло
+        const rearWing = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 0.45), bodyMat);
+        rearWing.position.set(0, 1.05, 1.75);
+        const wingPillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.3), darkMat);
+        wingPillar.position.set(0, 0.78, 1.75);
+
+        // Кокпит и шлем пилота
+        const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.35, 1.1), darkMat);
+        cockpit.position.set(0, 0.76, 0.15);
+
+        const helmet = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: mainColor, emissiveIntensity: 0.3 })
+        );
+        helmet.position.set(0, 0.96, 0.05);
+
+        // 4 широких колеса F1
+        const wheels = [];
+        const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.42, 18);
+        wheelGeo.rotateZ(Math.PI / 2);
+
+        const wheelOffsets = [
+            [-0.85, 0.38, -1.45],
+            [0.85, 0.38, -1.45],
+            [-0.92, 0.42, 1.35],
+            [0.92, 0.42, 1.35]
+        ];
+        wheelOffsets.forEach(([wx, wy, wz]) => {
+            const w = new THREE.Mesh(wheelGeo, wheelMat);
+            w.position.set(wx, wy, wz);
+            w.castShadow = true;
+            car.add(w);
+            wheels.push(w);
+        });
+
+        // Неоновая подсветка днища
+        const underGlow = new THREE.PointLight(mainColor, 2.2, 6);
+        underGlow.position.set(0, 0.5, 0);
+
+        car.add(chassis, nose, frontWing, rearWing, wingPillar, cockpit, helmet, underGlow);
+        car.userData = { wheels, rearWing };
+        return car;
+    }
+
+    // СОСТОЯНИЕ ЗАЕЗДА
+    let playerCar = null;
+    let rivals = [];
+    let roadSegments = [];
+    let finishArch = null;
+    let speedLines = null;
+
+    const race = {
+        gp: GRAND_PRIX[0],
+        speed: 0, // км/ч
+        x: 0,
+        z: 0,
+        lap: 1,
+        drsEnergy: 100,
+        drsActive: false,
+        elapsed: 0,
+        finished: false
+    };
+
+    const keys = {};
+    window.addEventListener("keydown", e => { keys[e.code] = true; });
+    window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+    function showBanner(text) {
+        const el = document.getElementById("banner-msg");
+        el.textContent = text;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 1800);
+    }
+
+    function initRace(stageIndex) {
+        while (worldGroup.children.length > 0) {
+            worldGroup.remove(worldGroup.children[0]);
+        }
+        rivals = [];
+        roadSegments = [];
+
+        const gp = GRAND_PRIX[stageIndex];
+        race.gp = gp;
+        race.speed = 0;
+        race.x = 0;
+        race.z = 0;
+        race.lap = 1;
+        race.drsEnergy = 100;
+        race.drsActive = false;
+        race.elapsed = 0;
+        race.finished = false;
+
+        scene.background = new THREE.Color(gp.skyColor);
+        scene.fog = new THREE.FogExp2(gp.fogColor, 0.0055);
+
+        // Бесконечно переставляемые сегменты трассы (18 сегментов по 25м = 450м вперёд)
+        const roadWidth = 18;
+        const segLen = 25;
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.75 });
+        const groundMat = new THREE.MeshStandardMaterial({ color: gp.groundColor, roughness: 0.9 });
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+        for (let i = 0; i < 18; i++) {
+            const seg = new THREE.Group();
+            const zPos = -i * segLen;
+
+            const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(roadWidth, segLen), roadMat);
+            asphalt.rotation.x = -Math.PI / 2;
+            asphalt.receiveShadow = true;
+
+            const sideGround = new THREE.Mesh(new THREE.PlaneGeometry(180, segLen), groundMat);
+            sideGround.rotation.x = -Math.PI / 2;
+            sideGround.position.y = -0.05;
+
+            // Поребрики (красно-белые / цвет этапа)
+            const curbMat = new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? gp.curbColor1 : gp.curbColor2 });
+            const leftCurb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, segLen), curbMat);
+            leftCurb.position.set(-roadWidth / 2 - 0.45, 0.07, 0);
+            const rightCurb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, segLen), curbMat);
+            rightCurb.position.set(roadWidth / 2 + 0.45, 0.07, 0);
+
+            // Разметка полос
+            const dash1 = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 8), lineMat);
+            dash1.rotation.x = -Math.PI / 2;
+            dash1.position.set(-3, 0.02, 0);
+
+            const dash2 = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 8), lineMat);
+            dash2.rotation.x = -Math.PI / 2;
+            dash2.position.set(3, 0.02, 0);
+
+            // Осветительные мачты и трибуны вдоль трассы
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b });
+            const lampMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+            const leftPole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6.5, 0.3), poleMat);
+            leftPole.position.set(-roadWidth / 2 - 2.5, 3.25, 0);
+            const leftLamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.25, 0.5), lampMat);
+            leftLamp.position.set(-roadWidth / 2 - 1.9, 6.5, 0);
+
+            const rightPole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6.5, 0.3), poleMat);
+            rightPole.position.set(roadWidth / 2 + 2.5, 3.25, 0);
+            const rightLamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.25, 0.5), lampMat);
+            rightLamp.position.set(roadWidth / 2 + 1.9, 6.5, 0);
+
+            seg.add(asphalt, sideGround, leftCurb, rightCurb, dash1, dash2, leftPole, leftLamp, rightPole, rightLamp);
+            seg.position.z = zPos;
+            worldGroup.add(seg);
+            roadSegments.push(seg);
+        }
+
+        // Финишная арка (будет появляться на линии каждого круга и финиша)
+        finishArch = new THREE.Group();
+        const pillarGeo = new THREE.BoxGeometry(1.2, 8, 1.2);
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d });
+        const pL = new THREE.Mesh(pillarGeo, pillarMat);
+        pL.position.set(-roadWidth / 2 - 1, 4, 0);
+        const pR = new THREE.Mesh(pillarGeo, pillarMat);
+        pR.position.set(roadWidth / 2 + 1, 4, 0);
+        const banner = new THREE.Mesh(
+            new THREE.BoxGeometry(roadWidth + 3.2, 1.8, 1.2),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x38bdf8, emissiveIntensity: 0.4 })
+        );
+        banner.position.set(0, 7.2, 0);
+        finishArch.add(pL, pR, banner);
+        worldGroup.add(finishArch);
+
+        // Болид игрока
+        playerCar = createF1Car(appState.carColor);
+        playerCar.position.set(0, 0, 0);
+        worldGroup.add(playerCar);
+
+        // Соперники (AI болиды)
+        const rivalColors = [0x3b82f6, 0x22c55e, 0xf97316, 0xeab308, 0xa855f7, 0xec4899, 0x14b8a6, 0xf43f5e];
+        const lanes = [-6, -2.5, 2.5, 6];
+
+        for (let i = 0; i < gp.rivalsCount; i++) {
+            const rCar = createF1Car(rivalColors[i % rivalColors.length]);
+            const lane = lanes[i % lanes.length];
+            const startZ = -45 - i * 48;
+            rCar.position.set(lane, 0, startZ);
+            worldGroup.add(rCar);
+
+            rivals.push({
+                mesh: rCar,
+                lane,
+                targetLane: lane,
+                z: startZ,
+                speed: gp.rivalBaseSpeed + (i % 3) * 14,
+                switchTimer: 2 + Math.random() * 3
+            });
+        }
+
+        // Линии скорости в воздухе для ощущения сверхскорости
+        const pCount = 160;
+        const pPos = new Float32Array(pCount * 3);
+        for (let i = 0; i < pCount; i++) {
+            pPos[i * 3] = (Math.random() - 0.5) * 28;
+            pPos[i * 3 + 1] = Math.random() * 6 + 0.5;
+            pPos[i * 3 + 2] = -Math.random() * 140;
+        }
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        speedLines = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.22 }));
+        worldGroup.add(speedLines);
+
+        // Обновление HUD
+        document.getElementById("hud-gp").textContent = gp.title;
+        document.getElementById("hud-pilot").textContent = `Пилот: ${appState.pilotName}`;
+        document.getElementById("hud-lap").textContent = `1 / ${gp.laps}`;
+
+        appState.racing = true;
+        showBanner(`СТАРТ: ${gp.country.toUpperCase()}!`);
+    }
+
+    document.getElementById("start-race-btn").onclick = () => {
+        const nameVal = document.getElementById("pilot-name").value.trim();
+        if (nameVal) appState.pilotName = nameVal;
+        loginScreen.classList.add("hidden");
+        finishScreen.classList.add("hidden");
+        hud.classList.remove("hidden");
+        initRace(appState.selectedStage);
+    };
+
+    document.getElementById("next-gp-btn").onclick = () => {
+        finishScreen.classList.add("hidden");
+        hud.classList.remove("hidden");
+        initRace(appState.selectedStage);
+    };
+
+    function completeGrandPrix(position) {
+        race.finished = true;
+        appState.racing = false;
+
+        const isPodium = position <= 3;
+        const isWin = position === 1;
+
+        if (isPodium) {
+            appState.wins[race.gp.id] = true;
+            if (race.gp.id + 1 < GRAND_PRIX.length && appState.unlockedStage < race.gp.id + 1) {
+                appState.unlockedStage = race.gp.id + 1;
+            }
+        }
+
+        const badge = document.getElementById("finish-badge");
+        const title = document.getElementById("finish-title");
+        const desc = document.getElementById("finish-desc");
+        const stats = document.getElementById("finish-stats");
+        const nextBtn = document.getElementById("next-gp-btn");
+
+        badge.textContent = `ФИНИШ • ${race.gp.title}`;
+        stats.textContent = `Пилот: ${appState.pilotName} | Место: ${position}-е | Время заезда: ${race.elapsed.toFixed(1)} сек.`;
+
+        if (isWin && race.gp.id === GRAND_PRIX.length - 1) {
+            title.textContent = "ЧЕМПИОН МИРА APEX GP 2026! 🏆";
+            desc.textContent = `Вы выиграли финальный Гран-при в Италии на скорости до ${race.gp.maxSpeed} км/ч и завоевали главный Кубок Чемпионата Мира!`;
+            nextBtn.textContent = "ПОВТОРИТЬ ФИНАЛ";
+        } else if (isPodium) {
+            title.textContent = isWin ? `ПОБЕДА В ГРАН-ПРИ (${race.gp.country.toUpperCase()})! 🏆` : `ПОДИУМ (${position}-Е МЕСТО)! 🥈`;
+            const nextCountry = GRAND_PRIX[Math.min(GRAND_PRIX.length - 1, race.gp.id + 1)].country;
+            desc.textContent = `Отличный пилотаж! Открыт следующий этап чемпионата: Гран-при (${nextCountry}).`;
+            appState.selectedStage = Math.min(GRAND_PRIX.length - 1, race.gp.id + 1);
+            nextBtn.textContent = `ПЕРЕЙТИ В ${nextCountry.toUpperCase()}`;
+        } else {
+            title.textContent = `ФИНИШ НА ${position}-М МЕСТЕ`;
+            desc.textContent = "Чтобы открыть следующую страну чемпионата, финишируйте в тройке лидеров (1–3 место). Попробуйте ещё раз!";
+            nextBtn.textContent = "ПЕРЕИГРАТЬ ЭТАП";
+        }
+
+        finishScreen.classList.remove("hidden");
+    }
+
+    // ГЛАВНЫЙ ЦИКЛ 60 FPS
+    const clock = new THREE.Clock();
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+
+        if (appState.racing && playerCar) {
+            race.elapsed += dt;
+
+            // Управление газом, тормозом и DRS
+            const gas = keys["KeyW"] || keys["ArrowUp"];
+            const brake = keys["KeyS"] || keys["ArrowDown"];
+            const left = keys["KeyA"] || keys["ArrowLeft"];
+            const right = keys["KeyD"] || keys["ArrowRight"];
+            const drsReq = keys["Space"] || keys["ShiftLeft"] || keys["ShiftRight"];
+
+            if (drsReq && race.drsEnergy > 5 && gas) {
+                race.drsActive = true;
+                race.drsEnergy = Math.max(0, race.drsEnergy - 32 * dt);
+            } else {
+                race.drsActive = false;
+                race.drsEnergy = Math.min(100, race.drsEnergy + 14 * dt);
+            }
+
+            const topLimit = race.drsActive ? race.gp.maxSpeed + 42 : race.gp.maxSpeed;
+
+            if (gas) {
+                const accel = race.drsActive ? 175 : 125;
+                race.speed = Math.min(topLimit, race.speed + accel * dt);
+            } else if (brake) {
+                race.speed = Math.max(0, race.speed - 240 * dt);
+            } else {
+                race.speed = Math.max(0, race.speed - 65 * dt);
+            }
+
+            // Поворот и крен болида
+            const steerSpeed = 13.5 * (0.4 + (race.speed / topLimit) * 0.6);
+            let steerDir = 0;
+            if (left) steerDir -= 1;
+            if (right) steerDir += 1;
+
+            race.x += steerDir * steerSpeed * dt;
+            race.x = Math.max(-7.8, Math.min(7.8, race.x));
+
+            playerCar.position.x = race.x;
+            playerCar.rotation.y = THREE.MathUtils.lerp(playerCar.rotation.y, -steerDir * 0.14, 10 * dt);
+            playerCar.rotation.z = THREE.MathUtils.lerp(playerCar.rotation.z, -steerDir * 0.08, 10 * dt);
+
+            // Открытие закрылка DRS и вращение колёс
+            playerCar.userData.rearWing.rotation.x = race.drsActive ? -0.35 : 0;
+            const wheelSpin = (race.speed / 18) * dt;
+            playerCar.userData.wheels.forEach(w => { w.rotation.x -= wheelSpin; });
+
+            // Движение по дистанции трассы (метры в секунду)
+            const metersPerSec = race.speed / 3.2;
+            const dz = metersPerSec * dt;
+            race.z += dz;
+
+            // Перестановка сегментов дороги
+            const totalRoadSpan = roadSegments.length * 25;
+            roadSegments.forEach(seg => {
+                seg.position.z += dz;
+                if (seg.position.z > 25) {
+                    seg.position.z -= totalRoadSpan;
+                }
+            });
+
+            // Позиция финишной арки относительно текущего круга
+            const distInLap = race.z % race.gp.lapLength;
+            const distToLine = race.gp.lapLength - distInLap;
+            finishArch.position.z = distToLine < 350 ? -distToLine : -999;
+
+            // Проверка смены круга и финиша
+            const currentLap = Math.floor(race.z / race.gp.lapLength) + 1;
+            if (currentLap > race.lap) {
+                race.lap = currentLap;
+                if (race.lap > race.gp.laps) {
+                    // Подсчёт итогового места
+                    let aheadCount = 0;
+                    rivals.forEach(r => { if (r.z < 0) aheadCount++; });
+                    completeGrandPrix(aheadCount + 1);
+                } else {
+                    document.getElementById("hud-lap").textContent = `${race.lap} / ${race.gp.laps}`;
+                    showBanner(race.lap === race.gp.laps ? "ФИНАЛЬНЫЙ КРУГ!" : `КРУГ ${race.lap}!`);
+                }
+            }
+
+            // Движение соперников и проверка столкновений
+            const lanes = [-6, -2.5, 2.5, 6];
+            let carsAhead = 0;
+
+            rivals.forEach(r => {
+                r.switchTimer -= dt;
+                if (r.switchTimer <= 0) {
+                    r.targetLane = lanes[Math.floor(Math.random() * lanes.length)];
+                    r.switchTimer = 2.5 + Math.random() * 3.5;
+                }
+                r.mesh.position.x = THREE.MathUtils.lerp(r.mesh.position.x, r.targetLane, 3 * dt);
+
+                const rivalMps = r.speed / 3.2;
+                r.z += (metersPerSec - rivalMps) * dt;
+
+                // Если соперник уехал далеко назад или вперёд, держим в гоночном пелотоне
+                if (r.z > 45) r.z = -260 - Math.random() * 90;
+                if (r.z < -360) r.z = 35;
+
+                r.mesh.position.z = r.z;
+                r.mesh.userData.wheels.forEach(w => { w.rotation.x -= (r.speed / 18) * dt; });
+
+                if (r.z < 0) carsAhead++;
+
+                // Столкновение с соперником
+                if (Math.abs(r.mesh.position.x - playerCar.position.x) < 1.55 && Math.abs(r.z) < 3.4) {
+                    race.speed *= 0.62;
+                    r.z -= 5;
+                    playerCar.position.x += (playerCar.position.x >= r.mesh.position.x ? 0.6 : -0.6);
+                }
+            });
+
+            // Линии скорости
+            if (speedLines) {
+                const posArr = speedLines.geometry.attributes.position.array;
+                for (let i = 0; i < posArr.length; i += 3) {
+                    posArr[i + 2] += dz * 1.4;
+                    if (posArr[i + 2] > 10) posArr[i + 2] = -140;
+                }
+                speedLines.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // Динамическая камера (отдаляется и расширяет угол при высокой скорости и DRS)
+            const speedRatio = race.speed / 385;
+            camera.fov = THREE.MathUtils.lerp(camera.fov, 64 + speedRatio * 24 + (race.drsActive ? 8 : 0), 6 * dt);
+            camera.updateProjectionMatrix();
+
+            camera.position.set(
+                playerCar.position.x * 0.72,
+                2.55 + speedRatio * 0.35,
+                6.4 + speedRatio * 1.1
+            );
+            camera.lookAt(playerCar.position.x * 0.85, 1.1, -14);
+
+            // Обновление показателей HUD
+            document.getElementById("speed-val").textContent = Math.round(race.speed);
+            document.getElementById("drs-fill").style.width = `${race.drsEnergy}%`;
+            document.getElementById("hud-pos").textContent = `${carsAhead + 1} / ${rivals.length + 1}`;
+            document.getElementById("hud-time").textContent = race.elapsed.toFixed(1);
+        } else {
+            // Фоновое вращение камеры на экранах меню
+            camera.position.set(Math.sin(clock.getElapsedTime() * 0.3) * 12, 6, 14);
+            camera.lookAt(0, 1, -10);
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+</script>
+
+</body>
+</html>
